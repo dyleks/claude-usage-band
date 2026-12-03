@@ -29,16 +29,26 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const u = await read($, usage)
-    if (e.props.hasSurvey || u === null) return next(e)
+    if (e.props.hasSurvey) return next(e)
+    // Draw other mods' rows below ours instead of replacing them; next(e) rejects when nothing is beneath.
+    const below = await next(e).catch(() => undefined)
+    // Before the first session.measure (fresh start), ask the engine directly.
+    const u: Usage | null =
+      (await read($, usage)) ??
+      (await $.session
+        .usage()
+        .then(s => ({ tokens: s.context.tokens, window: s.context.window, limits: s.rateLimits }))
+        .catch(() => null))
+    const { Box, Text } = $.ui.resolve(e)
+    if (u === null) return below ?? <Box />
 
-    const { Text } = $.ui.resolve(e)
     const parts = [u.tokens === undefined ? null : `Context: ${k(u.tokens)}/${k(u.window)}`]
     for (const r of u.limits) {
       const reset = r.resetsAt ? ` · reset ${resetText(r.resetsAt, r.kind === 'seven_day')}` : ''
       parts.push(`${LABELS[r.kind] ?? r.kind}: ${r.percentUsed}%${reset}`)
     }
 
-    return <Text dimColor>{parts.filter(Boolean).join('   |   ')}</Text>
+    const mine = <Text dimColor>{parts.filter(Boolean).join('   |   ')}</Text>
+    return below ? <Box flexDirection="column">{mine}{below}</Box> : mine
   })
 }

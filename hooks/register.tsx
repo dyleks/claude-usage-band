@@ -11,6 +11,13 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 const k = (n: number) => `${Math.round(n / 1000)}k`
 const pad = (n: number) => String(n).padStart(2, '0')
 
+export function limitColor(percent: number) {
+  if (percent <= 50) return '#22c55e' // green
+  if (percent <= 75) return '#eab308' // yellow
+  if (percent <= 90) return '#f97316' // orange
+  return '#ef4444' // red
+}
+
 // Weekly reset is days away, so it also shows the weekday.
 function resetText(iso: string, withDay: boolean) {
   const d = new Date(iso)
@@ -42,13 +49,19 @@ export const register: Register = on => {
     const { Box, Text } = $.ui.resolve(e)
     if (u === null) return below ?? <Box />
 
-    const parts = [u.tokens === undefined ? null : `Context: ${k(u.tokens)}/${k(u.window)}`]
+    const parts = u.tokens === undefined ? [] : [<Text key="ctx">Context: {k(u.tokens)}/{k(u.window)}</Text>]
     for (const r of u.limits) {
       const reset = r.resetsAt ? ` · reset ${resetText(r.resetsAt, r.kind === 'seven_day')}` : ''
-      parts.push(`${LABELS[r.kind] ?? r.kind}: ${r.percentUsed}%${reset}`)
+      parts.push(
+        <Text key={r.kind}>
+          {LABELS[r.kind] ?? r.kind}:{' '}
+          <Text bold color={limitColor(r.percentUsed)}>{r.percentUsed}%</Text>
+          {reset}
+        </Text>,
+      )
     }
 
-    const mine = <Text dimColor>{parts.filter(Boolean).join('   |   ')}</Text>
+    const mine = <Text dimColor>{parts.flatMap((p, i) => (i ? ['   |   ', p] : [p]))}</Text>
     return below ? <Box flexDirection="column">{mine}{below}</Box> : mine
   })
 }

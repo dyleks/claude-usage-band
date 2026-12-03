@@ -1,1 +1,1 @@
-{ "name": "usage-band", "version": "0.1.2", "description": "Row above the prompt: context tokens and 5h / weekly limit usage with reset times", "types": "./types/index.d.ts" }
+{ "name": "usage-band", "version": "0.1.3", "description": "Row above the prompt: context tokens and 5h / weekly limit usage with reset times", "types": "./types/index.d.ts" }

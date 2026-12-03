@@ -37,8 +37,6 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
-    // Draw other mods' rows below ours instead of replacing them; next(e) rejects when nothing is beneath.
-    const below = await next(e).catch(() => undefined)
     // Before the first session.measure (fresh start), ask the engine directly.
     const u: Usage | null =
       (await read($, usage)) ??
@@ -47,7 +45,7 @@ export const register: Register = on => {
         .then(s => ({ tokens: s.context.tokens, window: s.context.window, limits: s.rateLimits }))
         .catch(() => null))
     const { Box, Text } = $.ui.resolve(e)
-    if (u === null) return below ?? <Box />
+    if (u === null) return next(e)
 
     // Flat Text runs inside a row Box, the shape ponytail's band draws on every surface.
     const items = []
@@ -58,9 +56,19 @@ export const register: Register = on => {
       items.push(<Text key={`pct-${r.kind}`} bold color={limitColor(r.percentUsed)}>{r.percentUsed}%</Text>)
       if (r.resetsAt) items.push(<Text key={`reset-${r.kind}`} dimColor>· reset {resetText(r.resetsAt, r.kind === 'seven_day')}</Text>)
     }
-    if (!items.length) return below ?? <Box />
+    if (!items.length) return next(e)
 
-    const mine = <Box flexDirection="row" alignItems="center" gap={1}>{items}</Box>
-    return below ? <Box flexDirection="column">{mine}{below}</Box> : mine
+    return <Box flexDirection="row" alignItems="center" gap={1}>{items}</Box>
   })
+
+  // The band stacks one row per plugin in load order; keep ours last so it sits under ponytail's.
+  on('ui.render', { component: 'AbovePromptList' }, ($, e, next) =>
+    next({
+      ...e,
+      props: {
+        ...e.props,
+        rows: [...e.props.rows.filter(r => r.plugin !== 'usage-band'), ...e.props.rows.filter(r => r.plugin === 'usage-band')],
+      },
+    }),
+  )
 }

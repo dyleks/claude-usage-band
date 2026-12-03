@@ -49,19 +49,18 @@ export const register: Register = on => {
     const { Box, Text } = $.ui.resolve(e)
     if (u === null) return below ?? <Box />
 
-    const parts = u.tokens === undefined ? [] : [<Text key="ctx">Context: {k(u.tokens)}/{k(u.window)}</Text>]
+    // Flat Text runs inside a row Box, the shape ponytail's band draws on every surface.
+    const items = []
+    if (u.tokens !== undefined) items.push(<Text key="ctx" dimColor>Context: {k(u.tokens)}/{k(u.window)}</Text>)
     for (const r of u.limits) {
-      const reset = r.resetsAt ? ` · reset ${resetText(r.resetsAt, r.kind === 'seven_day')}` : ''
-      parts.push(
-        <Text key={r.kind}>
-          {LABELS[r.kind] ?? r.kind}:{' '}
-          <Text bold color={limitColor(r.percentUsed)}>{r.percentUsed}%</Text>
-          {reset}
-        </Text>,
-      )
+      if (items.length) items.push(<Text key={`sep-${r.kind}`} dimColor>|</Text>)
+      items.push(<Text key={`label-${r.kind}`} dimColor>{LABELS[r.kind] ?? r.kind}:</Text>)
+      items.push(<Text key={`pct-${r.kind}`} bold color={limitColor(r.percentUsed)}>{r.percentUsed}%</Text>)
+      if (r.resetsAt) items.push(<Text key={`reset-${r.kind}`} dimColor>· reset {resetText(r.resetsAt, r.kind === 'seven_day')}</Text>)
     }
+    if (!items.length) return below ?? <Box />
 
-    const mine = <Text dimColor>{parts.flatMap((p, i) => (i ? ['   |   ', p] : [p]))}</Text>
+    const mine = <Box flexDirection="row" alignItems="center" gap={1}>{items}</Box>
     return below ? <Box flexDirection="column">{mine}{below}</Box> : mine
   })
 }
